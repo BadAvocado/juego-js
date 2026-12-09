@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Juego pixel del pueblo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+    <style>
+      button { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #07090d;
+        --panel: #10141d;
+        --panel-2: #171d2a;
+        --line: #2a3347;
+        --ink: #e8ecf4;
+        --ink-dim: #9aa7bd;
+        --accent: #e2483d;
+        --accent-2: #57b24a;
+        --btn: #1d2536;
+        --btn-press: #2c3852;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "VT323", ui-monospace, monospace;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .wrap {
+        width: min(96vw, 880px);
+        margin: 0 auto;
+        padding: 14px 0 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        flex: 1;
+      }
+
+      /* Barra superior: sitio actual + ayuda */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .place {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 1.35rem;
+        letter-spacing: .02em;
+        line-height: 1;
+        min-height: 2.25rem;
+      }
+      .place .dot {
+        width: 12px; height: 12px; flex: none;
+        background: var(--accent-2);
+        box-shadow: 0 0 0 3px #1d2b1a, inset 0 -3px 0 rgba(0,0,0,.25);
+        image-rendering: pixelated;
+      }
+      .help-btn {
+        font-family: inherit;
+        font-size: 1.15rem;
+        color: var(--ink);
+        background: var(--btn);
+        border: 2px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 14px;
+        cursor: pointer;
+      }
+      .help-btn:active { background: var(--btn-press); }
+
+      .help {
+        display: none;
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 16px 6px;
+        font-size: 1.2rem;
+        line-height: 1.25;
+        color: var(--ink-dim);
+      }
+      .help.open { display: block; }
+      .help p { margin: 0 0 8px; }
+      .help b { color: var(--ink); font-weight: normal; }
+      .help .keys { color: var(--ink); }
+
+      /* Marco del juego */
+      .stage {
+        position: relative;
+        background: #000;
+        border: 3px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 14px 40px rgba(0,0,0,.55);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 3 / 2;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
+      /* Cartel del lugar al entrar */
+      .banner {
+        position: absolute;
+        top: 12px; left: 12px;
+        background: #f6f3e7;
+        color: #23283b;
+        border: 3px solid #23283b;
+        border-radius: 6px;
+        box-shadow: 0 3px 0 rgba(0,0,0,.35);
+        padding: 5px 14px 3px;
+        font-size: clamp(1.1rem, 3.4vw, 1.5rem);
+        line-height: 1.1;
+        opacity: 0;
+        transform: translateY(-6px);
+        transition: opacity .25s ease, transform .25s ease;
+        pointer-events: none;
+      }
+      .banner.show { opacity: 1; transform: translateY(0); }
+
+      /* Caja de texto estilo clásico */
+      .dialog {
+        position: absolute;
+        left: 10px; right: 10px; bottom: 10px;
+        background: #f8f6ee;
+        color: #20242f;
+        border: 3px solid #2b3049;
+        border-radius: 8px;
+        box-shadow: inset 0 0 0 3px #c9cede, 0 4px 0 rgba(0,0,0,.3);
+        padding: 12px 16px 10px;
+        font-size: clamp(1.2rem, 3.6vw, 1.6rem);
+        line-height: 1.25;
+        min-height: 3.4em;
+        display: none;
+        cursor: pointer;
+      }
+      .dialog.show { display: block; }
+      .dialog .next {
+        position: absolute;
+        right: 12px; bottom: 6px;
+        color: var(--accent);
+        animation: bob 0.7s steps(2) infinite;
+      }
+      .dialog { z-index: 6; }
+
+      /* Caja de menú estilo clásico, como la de la foto */
+      .menu {
+        position: absolute;
+        left: 50%; bottom: 12px;
+        transform: translateX(-50%);
+        width: min(82%, 340px);
+        background: #f8f6ee;
+        color: #20242f;
+        border: 4px solid #39324e;
+        border-radius: 6px;
+        box-shadow: inset 0 0 0 3px #fdfcf8, inset 0 0 0 7px #a49ebd, 0 4px 0 rgba(0,0,0,.3);
+        padding: 16px 20px 14px;
+        display: none;
+        z-index: 5;
+      }
+      .menu.show { display: block; }
+      .menu-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 16px;
+        font-size: clamp(1.35rem, 4.4vw, 1.75rem);
+        line-height: 1.1;
+      }
+      .menu-item { white-space: nowrap; cursor: pointer; }
+      .menu-item .cur { visibility: hidden; margin-right: 5px; }
+      .menu-item.sel .cur { visibility: visible; }
+
+      .topbtns { display: flex; gap: 8px; }
+      .controls.off { display: none !important; }
+      @keyframes bob { 50% { transform: translateY(3px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .dialog .next { animation: none; }
+        .banner { transition: none; }
+      }
+
+      /* Controles táctiles */
+      .controls {
+        display: none;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 2px 4px 0;
+      }
+      @media (pointer: coarse) { .controls { display: flex; } }
+      .controls.always { display: flex; }
+
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 54px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 4px;
+      }
+      .dbtn {
+        font-family: inherit;
+        background: var(--btn);
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        color: var(--ink);
+        font-size: 1.3rem;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        min-height: 54px;
+      }
+      .dbtn.on, .dbtn:active { background: var(--btn-press); }
+      .d-up    { grid-area: 1 / 2; }
+      .d-left  { grid-area: 2 / 1; }
+      .d-mid   { grid-area: 2 / 2; background: var(--panel); border-color: var(--panel); pointer-events: none; }
+      .d-right { grid-area: 2 / 3; }
+      .d-down  { grid-area: 3 / 2; }
+
+      .abtns { display: flex; gap: 14px; align-items: center; }
+      .abtn {
+        width: 62px; height: 62px;
+        border-radius: 50%;
+        font-family: inherit;
+        font-size: 1.5rem;
+        color: #fff;
+        border: 3px solid rgba(0,0,0,.35);
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        box-shadow: 0 4px 0 rgba(0,0,0,.4);
+      }
+      .abtn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+      .abtn.b { background: #b03a32; margin-top: 22px; }
+      .abtn.a { background: #3f7fbf; }
+
+      .hint {
+        text-align: center;
+        color: var(--ink-dim);
+        font-size: 1.15rem;
+        line-height: 1.3;
+        margin: 0;
+        padding: 0 8px;
+      }
+      .hint b { color: var(--ink); font-weight: normal; }
+      @media (pointer: coarse) { .hint .kb { display: none; } }
+    
+.stage {border-radius:0; border:0; container-type:inline-size;}
+.menu {left:48%; bottom:8%; width:44%; border: 0.9cqw solid #292735; border-radius:0; background:#edf0ed; box-shadow:inset 0 0 0 0.5cqw #a9a8b5,inset 0 0 0 1.4cqw #50495d,inset 0 0 0 1.9cqw #c8c8ca; padding:4cqw 3cqw;}
+.menu-grid {grid-template-columns: 1.6fr 1fr; gap:2.1cqw 0.8cqw;font-size:4.0cqw;line-height:1.1;}
+.menu-item .cur {margin-right:0.4cqw;}
+@media (orientation:landscape) and (max-height:550px) {.wrap{width:min(96vw, 78dvh);padding-top:2px;gap:4px}.controls{position:fixed;left:8px;right:8px;bottom:8px;pointer-events:none}.controls button{pointer-events:auto}.dpad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}.dbtn{min-height:38px}.abtn{width:48px;height:48px}.hint{display:none}}
+</style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="place"><span class="dot" aria-hidden="true"></span><span id="placeName">Pueblo Verde</span></div>
+        <div class="topbtns">
+          <button class="help-btn" id="menuBtn" type="button">Menú</button>
+          <button class="help-btn" id="helpBtn" type="button">Cómo jugar</button>
+        </div>
+      </div>
+
+      <div class="help" id="helpPanel">
+        <p><b>Objetivo de hoy:</b> pasear por el pueblo y entrar en las casas.</p>
+        <p><span class="keys">Flechas / WASD</span> — moverte. <span class="keys">Z (botón A)</span> — mirar carteles y muebles. <span class="keys">X (botón B)</span> — cerrar textos.</p>
+        <p><span class="keys">Enter</span> o el botón <span class="keys">Menú</span> — abrir el menú. Dentro, elige con las flechas y confirma con <span class="keys">Z</span>.</p>
+        <p>Para entrar en una casa, camina hasta su puerta. Para salir, pisa la alfombra de la puerta.</p>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="game" width="480" height="320" aria-label="Juego: pueblo pixel. Usa las flechas para moverte y entra en las casas por la puerta."></canvas>
+        <div class="banner" id="banner">Pueblo Verde</div>
+        <div class="menu" id="menuBox" role="menu" aria-label="Menú del juego">
+          <div class="menu-grid">
+            <div class="menu-item sel" data-i="0" role="menuitem"><span class="cur">▶</span>POKÉMON</div>
+            <div class="menu-item" data-i="1" role="menuitem"><span class="cur">▶</span>BAG</div>
+            <div class="menu-item" data-i="2" role="menuitem"><span class="cur">▶</span>SAVE</div>
+            <div class="menu-item" data-i="3" role="menuitem"><span class="cur">▶</span>OPTION</div>
+          </div>
+        </div>
+        <div class="dialog" id="dialog" role="button" aria-label="Seguir"><span id="dialogText"></span><span class="next">▼</span></div>
+      </div>
+
+      <div class="controls" id="touchControls">
+        <div class="dpad" aria-label="Cruceta">
+          <button class="dbtn d-up" data-dir="up" type="button" aria-label="Arriba">▲</button>
+          <button class="dbtn d-left" data-dir="left" type="button" aria-label="Izquierda">◀</button>
+          <div class="dbtn d-mid"></div>
+          <button class="dbtn d-right" data-dir="right" type="button" aria-label="Derecha">▶</button>
+          <button class="dbtn d-down" data-dir="down" type="button" aria-label="Abajo">▼</button>
+        </div>
+        <div class="abtns">
+          <button class="abtn b" id="btnB" type="button" aria-label="Botón B: cerrar">B</button>
+          <button class="abtn a" id="btnA" type="button" aria-label="Botón A: mirar">A</button>
+        </div>
+      </div>
+
+      <p class="hint">
+        <span class="kb"><b>Flechas / WASD</b> moverte · <b>Z</b> mirar · <b>X</b> cerrar · <b>Enter</b> menú · </span>
+        Entra en las casas caminando hasta la puerta.
+      </p>
+    </div>
+
+<script>
+"use strict";
+/* ============================================================
+   PUEBLO VERDE — pueblo pixel estilo clásico
+   Solo pasear y entrar en las casas.
+   El pueblo se dibuja con canvas, tile a tile.
+   El personaje son tres PNG en assets/ (player.png,
+   player-side.png y player-back.png), todos en la misma
+   caja de 40x44. Están trazados sobre el sprite de la
+   propia imagen de Layla: misma gorra en cúpula, mismo
+   rectángulo blanco, orejas, ojos de barra, camiseta y
+   pantalón. drawPlayer() elige qué PNG mostrar según la
+   dirección y lo dibuja siempre a 40x44, sin estirarlo.
+   El arte de edificios, árboles y flores también está
+   en assets/ como archivos PNG separados.
+   ============================================================ */
+
+var TILE = 32;                 // tamaño de un tile en el canvas
+var VIEW_W = 480, VIEW_H = 320; // vista más cerrada: todo se ve más grande, como en la foto
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+/* Los sprites del personaje: tres PNG con la misma paleta y
+   proporciones, trazados sobre el sprite de la imagen de Layla.
+   Frontal, lado (mirando a la derecha) y espaldas.
+   Van en assets/ como archivos PNG separados: así se
+   pueden descargar, ver y editar uno a uno. */
+var spriteReady = false;   // true cuando el frontal ha cargado
+function loadSprite(src, isFront) {
+  var im = new Image();
+  im.ready = false;
+  im.onload = function () { im.ready = true; if (isFront) spriteReady = true; };
+  im.src = src;
+  return im;
+}
+/* Los sprites del personaje y el arte del pueblo son archivos PNG
+   en assets/ (no van incrustados en base64 en este HTML).
+   El personaje es el sprite de Layla, hecho por ella. */
+var spriteFront = loadSprite('assets/player.png', true);
+var spriteSide  = loadSprite('assets/player-side.png', false);
+var spriteBack  = loadSprite('assets/player-back.png', false);
+
+var art = {};
+art['centro'] = loadSprite('assets/centro.png', false);
+art['azul']   = loadSprite('assets/casa-azul.png', false);
+art['verde']  = loadSprite('assets/casa-verde.png', false);
+art['flower'] = loadSprite('assets/flower.png', false);
+art['tree']   = loadSprite('assets/tree.png', false);
+art['front']  = loadSprite('assets/portrait.png', false);
+art['morada'] = loadSprite('assets/casa-morada.png', false);
+art['casa']   = loadSprite('assets/tu-casa.png', false);
+
+/* ---------- utilidades ---------- */
+function hash(x, y) {          // pseudo-aleatorio estable por tile
+  var n = (x * 374761393 + y * 668265263) ^ 0x5bf03635;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+}
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function key2(x, y) { return x + ',' + y; }
+function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, w, h); }
+
+/* ============================================================
+   MAPA EXTERIOR
+   Leyenda: T árbol · . hierba · p camino · f flores · s cartel
+   ============================================================ */
+var EXT_W = 28, EXT_H = 22;
+var extRows = ['TTTTTTTTTTTTTTTTTTTTTTTTTTTT', 'T..........................T', 'T..........................T', 'T..........................T', 'TTTTTTTTTT.................T', 'T..........................T', 'T.......................f..T', 'T.......f..................T', 'T..........................T', 'T..................f.......T', 'T..........................T', 'TTTTTT.....................T', 'TTTTTT.....................T', 'TTTTTT..............f......T', 'TTTTTT.....................T', 'T........f.................T', 'T..........................T', 'T..............f...........T', 'T..........................T', 'T.....f....................T', 'T..........................T', 'TTTTTTTTTTTTTTTTTTTTTTTTTTTT'];
+
+/* Edificios del exterior. La puerta es el tile inferior indicado. */
+var BUILDINGS = [
+  { id:'centro', name:'Centro del pueblo', x:3, y:5, w:4, h:3, doorX:4, vx:112, vy:153, vw:105, vh:98,  roof:'#e8572f', roofLight:'#f47a45', roofDark:'#b83a1e', wall:'#dfe6ee', wallDark:'#b9c4d4', door:'#3a7bd0' },
+  { id:'morada', name:'Casa morada',       x:20, y:4, w:5, h:4, doorX:21, vx:640, vy:142, vw:160, vh:108, roof:'#7a4fa3', roofLight:'#9a72c4', roofDark:'#5b3780', wall:'#f0e3c8', wallDark:'#d3bd93', door:'#7a4a21' },
+  { id:'azul',   name:'Casa azul',         x:12, y:4, w:6, h:4, doorX:14, vx:404, vy:141, vw:164, vh:110, roof:'#2f7fd0', roofLight:'#5db1ec', roofDark:'#1f5c99', wall:'#f2dd9a', wallDark:'#d9bd6d', door:'#2b5ea6' },
+  { id:'casa',   name:'Tu casa',           x:3, y:16, w:5, h:4, doorX:4, vx:96, vy:516, vw:160, vh:108,  roof:'#e07f2e', roofLight:'#f2a558', roofDark:'#b35f1c', wall:'#f5e7c3', wallDark:'#dbc79c', door:'#7a4a21' },
+  { id:'verde',  name:'Casa verde',        x:14, y:10, w:4, h:3, doorX:15, vx:445, vy:311, vw:120, vh:106, roof:'#3f9e4d', roofLight:'#63c274', roofDark:'#2c7337', wall:'#f5e7c3', wallDark:'#dbc79c', door:'#7a4a21' }
+];
+/* Fuente de la plaza (sólida) */
+var FOUNTAIN = { x:15, y:14, w:3, h:2 };
+
+function buildExterior() {
+  var tiles = [], solid = {}, warps = {}, talk = {};
+  for (var y = 0; y < EXT_H; y++) {
+    tiles.push([]);
+    for (var x = 0; x < EXT_W; x++) {
+      var c = extRows[y][x];
+      tiles[y].push(c);
+      if (c === 'T') solid[key2(x, y)] = true;
+    }
+  }
+  BUILDINGS.forEach(function (b) {
+    for (var yy = b.y; yy < b.y + b.h; yy++)
+      for (var xx = b.x; xx < b.x + b.w; xx++)
+        solid[key2(xx, yy)] = true;
+    delete solid[key2(b.doorX, b.y + b.h - 1)];
+    warps[key2(b.doorX, b.y + b.h - 1)] = { to: b.id, spawn: 'doorIn' };
+  });
+  for (var fy = FOUNTAIN.y; fy < FOUNTAIN.y + FOUNTAIN.h; fy++)
+    for (var fx = FOUNTAIN.x; fx < FOUNTAIN.x + FOUNTAIN.w; fx++)
+      solid[key2(fx, fy)] = true;
+  talk[key2(11, 11)] = null; // (la fuente se mira desde el camino)
+  return { id:'ext', name:'Pueblo Verde', w: EXT_W, h: EXT_H, tiles: tiles,
+           solid: solid, warps: warps, talk: talk, outdoor: true };
+}
+
+/* Carteles del exterior (sólidos, se leen con A) */
+var SIGNS = [
+  { x:9,  y:15,  text:'Pueblo Verde.\nUn sitio tranquilo para pasear.' },
+  { x:18, y:15, text:'La fuente de la plaza.\nEl agua está muy fresquita.' }
+];
+
+/* ============================================================
+   INTERIORES — una habitación por casa
+   Muebles: tipo, x, y, ancho, alto, texto al mirar (opcional)
+   ============================================================ */
+var INTERIOR_DEFS = {
+  centro: { name:'Centro del pueblo', floor:'#c8d4e2', rug:'#d8402e', items:[
+    { t:'counter', x:3, y:1, w:5, h:1, text:'Mostrador del centro.\nHoy no hay nadie de guardia.' },
+    { t:'plant',   x:1, y:1, text:'Una planta muy bien cuidada.' },
+    { t:'plant',   x:9, y:1, text:'Una planta muy bien cuidada.' },
+    { t:'bench',   x:2, y:4, w:2, h:1, text:'Un banco para sentarse a esperar.' },
+    { t:'bench',   x:7, y:4, w:2, h:1, text:'Un banco para sentarse a esperar.' },
+    { t:'pc',      x:9, y:4, text:'Un ordenador con el registro del pueblo.' }
+  ]},
+  morada: { name:'Casa morada', floor:'#d9c49a', rug:'#7a4fa3', items:[
+    { t:'shelf', x:1, y:1, w:2, h:1, text:'Estantería llena de novelas de misterio.' },
+    { t:'table', x:4, y:3, w:2, h:1, text:'Sobre la mesa hay una partida de cartas a medias.' },
+    { t:'chair', x:4, y:4 }, { t:'chair', x:5, y:2 },
+    { t:'bed',   x:9, y:1, w:1, h:2, text:'Una cama con una manta morada.' },
+    { t:'plant', x:1, y:5, text:'Una fitonia pequeñita, recién regada.' }
+  ]},
+  azul: { name:'Casa azul', floor:'#d9c49a', rug:'#2f7fd0', items:[
+    { t:'tv',    x:4, y:1, w:2, h:1, text:'Están echando las noticias del pueblo.' },
+    { t:'sofa',  x:4, y:3, w:2, h:1, text:'Un sofá azul muy cómodo.' },
+    { t:'table', x:8, y:4, w:2, h:1, text:'Hay dos tazas de chocolate ya frías.' },
+    { t:'bed',   x:1, y:1, w:1, h:2, text:'Una cama bien hecha, con cojines azules.' },
+    { t:'plant', x:9, y:5, text:'Una zamioculca enorme junto a la ventana.' }
+  ]},
+  casa: { name:'Tu casa', floor:'#d9c49a', rug:'#e07f2e', items:[
+    { t:'bed',   x:1, y:1, w:1, h:2, text:'Tu cama. Todavía está sin hacer…' },
+    { t:'pc',    x:3, y:1, text:'Tu ordenador. Hay un proyecto de Java abierto.' },
+    { t:'shelf', x:8, y:1, w:2, h:1, text:'Consolas antiguas, muy bien ordenadas.' },
+    { t:'tv',    x:8, y:4, w:2, h:1, text:'Una tele de tubo conectada a la consola.' },
+    { t:'plant', x:5, y:5, text:'Tu mimosa se ha cerrado un poquito al pasar.' },
+    { t:'table', x:4, y:3, w:2, h:1, text:'Sobre la mesa, apuntes de clase.' }
+  ]},
+  verde: { name:'Casa verde', floor:'#d9c49a', rug:'#3f9e4d', items:[
+    { t:'stove', x:1, y:1, text:'Huele a sopa recién hecha.' },
+    { t:'sink',  x:2, y:1, text:'El grifo gotea un poquito.' },
+    { t:'table', x:4, y:3, w:3, h:1, text:'Una mesa grande, lista para merendar.' },
+    { t:'chair', x:4, y:4 }, { t:'chair', x:6, y:4 },
+    { t:'bed',   x:9, y:1, w:1, h:2, text:'Una cama con una manta verde de cuadros.' },
+    { t:'plant', x:9, y:5, text:'Un adenium con el tronco bien gordito.' }
+  ]}
+};
+var INT_W = 11, INT_H = 8;
+
+function buildInterior(id) {
+  var def = INTERIOR_DEFS[id];
+  var tiles = [], solid = {}, warps = {}, talk = {};
+  for (var y = 0; y < INT_H; y++) {
+    tiles.push([]);
+    for (var x = 0; x < INT_W; x++) {
+      var wall = (x === 0 || y === 0 || x === INT_W - 1 || y === INT_H - 1);
+      tiles[y].push(wall ? '#' : '.');
+      if (wall) solid[key2(x, y)] = true;
+    }
+  }
+  var doorX = 5, doorY = INT_H - 1;
+  delete solid[key2(doorX, doorY)];
+  warps[key2(doorX, doorY)] = { to: 'ext', spawn: 'doorOut', from: id };
+  def.items.forEach(function (it) {
+    var w = it.w || 1, h = it.h || 1;
+    for (var yy = it.y; yy < it.y + h; yy++)
+      for (var xx = it.x; xx < it.x + w; xx++) {
+        solid[key2(xx, yy)] = true;
+        if (it.text) talk[key2(xx, yy)] = it.text;
+      }
+  });
+  return { id: id, name: def.name, w: INT_W, h: INT_H, tiles: tiles, solid: solid,
+           warps: warps, talk: talk, outdoor: false, def: def, doorX: doorX };
+}
+
+/* ---------- estado del juego ---------- */
+var maps = { ext: buildExterior() };
+Object.keys(INTERIOR_DEFS).forEach(function (id) { maps[id] = buildInterior(id); });
+SIGNS.forEach(function (s) {
+  maps.ext.solid[key2(s.x, s.y)] = true;
+  maps.ext.talk[key2(s.x, s.y)] = s.text;
+});
+maps.ext.talk[key2(FOUNTAIN.x + 1, FOUNTAIN.y)] = 'La fuente de la plaza.\nEl agua está muy fresquita.';
+maps.ext.talk[key2(FOUNTAIN.x, FOUNTAIN.y)] = maps.ext.talk[key2(FOUNTAIN.x + 1, FOUNTAIN.y)];
+maps.ext.talk[key2(FOUNTAIN.x + 2, FOUNTAIN.y)] = maps.ext.talk[key2(FOUNTAIN.x + 1, FOUNTAIN.y)];
+maps.ext.talk[key2(FOUNTAIN.x + 1, FOUNTAIN.y + 1)] = maps.ext.talk[key2(FOUNTAIN.x + 1, FOUNTAIN.y)];
+
+var game = {
+  map: maps.ext,
+  fading: 0,          // 0 = sin transición, 1 = fundido activo
+  fadeDir: 0,
+  pendingWarp: null
+};
+
+var player = {
+  x: 336, y: 271,    // posición en píxeles (esquina sup. izq.)
+  w: 14, h: 12,                  // caja de colisión (pies)
+  dir: 'down',
+  moving: false,
+  animT: 0
+};
+var SPEED = 1.65;                 // píxeles por frame a 60 fps
+
+/* ---------- entrada ---------- */
+var keys = {};
+var touchDir = null;
+function dirDown(d) {
+  if (d === 'up') return keys.up || touchDir === 'up';
+  if (d === 'down') return keys.down || touchDir === 'down';
+  if (d === 'left') return keys.left || touchDir === 'left';
+  if (d === 'right') return keys.right || touchDir === 'right';
+  return false;
+}
+var KEYMAP = {
+  ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
+  ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'
+};
+document.addEventListener('keydown', function (e) {
+  if (KEYMAP[e.code]) {
+    if (menuOpen) { menuMove(KEYMAP[e.code]); e.preventDefault(); return; }
+    keys[KEYMAP[e.code]] = true; e.preventDefault();
+  }
+  if (e.repeat && !KEYMAP[e.code]) return;
+  if (e.code === 'KeyZ' || e.code === 'Space') { pressA(); e.preventDefault(); }
+  if (e.code === 'Enter') { toggleMenu(); e.preventDefault(); }
+  if (e.code === 'KeyX' || e.code === 'Escape') { pressB(); }
+});
+document.addEventListener('keyup', function (e) {
+  if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false;
+});
+
+/* Botones táctiles */
+document.querySelectorAll('.dbtn[data-dir]').forEach(function (btn) {
+  var d = btn.getAttribute('data-dir');
+  function on(e) { e.preventDefault(); if(menuOpen){menuMove(d);return;} touchDir = d; btn.classList.add('on'); if(btn.setPointerCapture) btn.setPointerCapture(e.pointerId); }
+  function off(e) { if (e) e.preventDefault(); if (touchDir === d) touchDir = null; btn.classList.remove('on'); }
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('lostpointercapture', off);
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+});
+window.addEventListener('blur',function(){keys={};touchDir=null;document.querySelectorAll('.dbtn.on').forEach(function(b){b.classList.remove('on');});});
+var btnA = document.getElementById('btnA'), btnB = document.getElementById('btnB');
+btnA.addEventListener('pointerdown', function (e) { e.preventDefault(); pressA(); });
+btnB.addEventListener('pointerdown', function (e) { e.preventDefault(); pressB(); });
+
+/* ---------- diálogos ---------- */
+var dialogEl = document.getElementById('dialog');
+var dialogText = document.getElementById('dialogText');
+var dialogOpen = false;
+function showDialog(text) {
+  dialogText.innerHTML = '';
+  text.split('\n').forEach(function (line, i) {
+    if (i) dialogText.appendChild(document.createElement('br'));
+    dialogText.appendChild(document.createTextNode(line));
+  });
+  dialogEl.classList.add('show');
+  dialogOpen = true;
+}
+function hideDialog() { dialogEl.classList.remove('show'); dialogOpen = false; }
+dialogEl.addEventListener('pointerdown', function (e) { e.preventDefault(); pressA(); });
+
+/* ---------- menú estilo clásico (POKÉMON · BAG · SAVE · OPTION) ---------- */
+var menuEl = document.getElementById('menuBox');
+var menuItems = menuEl.querySelectorAll('.menu-item');
+var menuOpen = false, menuSel = 0;
+function paintMenu() {
+  menuItems.forEach(function (it, i) { it.classList.toggle('sel', i === menuSel); });
+}
+function openMenu() {
+  if (dialogOpen || game.fading) return;
+  menuOpen = true; paintMenu();
+  menuEl.classList.add('show');
+}
+function closeMenu() { menuOpen = false; menuEl.classList.remove('show'); }
+function toggleMenu() {
+  if (game.fading) return;
+  if (dialogOpen) return;
+  if (menuOpen) closeMenu(); else openMenu();
+}
+function menuMove(d) {
+  var col = menuSel % 2, row = (menuSel - col) / 2;
+  if (d === 'left') col = Math.max(0, col - 1);
+  if (d === 'right') col = Math.min(1, col + 1);
+  if (d === 'up') row = Math.max(0, row - 1);
+  if (d === 'down') row = Math.min(1, row + 1);
+  menuSel = row * 2 + col;
+  paintMenu();
+}
+function menuConfirm() {
+  var i = menuSel;
+  closeMenu();
+  if (i === 0) showDialog('Todavía no tienes ningún compañero.\n¡Todo se andará!');
+  else if (i === 1) showDialog('En la mochila llevas el mapa del pueblo\ny una botella de agua.');
+  else if (i === 2) showDialog('Guardar llegará cuando empiece la aventura.\nHoy, solo paseo.');
+  else {
+    var c = document.getElementById('touchControls');
+    c.classList.toggle('off');
+    showDialog(c.classList.contains('off')
+      ? 'Controles en pantalla: desactivados.\nActívalos otra vez desde OPTION.'
+      : 'Controles en pantalla: activados.');
+  }
+}
+menuItems.forEach(function (it) {
+  it.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    menuSel = parseInt(it.getAttribute('data-i'), 10);
+    paintMenu();
+    menuConfirm();
+  });
+});
+document.getElementById('menuBtn').addEventListener('click', function () { toggleMenu(); });
+
+function pressA() {
+  if (game.fading) return;
+  if (menuOpen) { menuConfirm(); return; }
+  if (dialogOpen) { hideDialog(); return; }
+  /* Tile que tiene delante (desde los pies) */
+  var ft = feetTile();
+  var tx = ft.x, ty = ft.y;
+  if (player.dir === 'up') ty -= 1;
+  if (player.dir === 'down') ty += 1;
+  if (player.dir === 'left') tx -= 1;
+  if (player.dir === 'right') tx += 1;
+  var t = game.map.talk[key2(tx, ty)];
+  if (t) showDialog(t);
+}
+function pressB() {
+  if (menuOpen) { closeMenu(); return; }
+  if (dialogOpen) hideDialog();
+}
+
+/* ---------- carteles de lugar ---------- */
+var bannerEl = document.getElementById('banner');
+var placeEl = document.getElementById('placeName');
+var bannerTimer = null;
+function showBanner(name) {
+  bannerEl.textContent = name;
+  placeEl.textContent = name;
+  bannerEl.classList.add('show');
+  if (bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(function () { bannerEl.classList.remove('show'); }, 2200);
+}
+
+/* ---------- colisiones y movimiento ---------- */
+function tileSolid(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= game.map.w || ty >= game.map.h) return true;
+  return !!game.map.solid[key2(tx, ty)];
+}
+function boxHitsSolid(nx, ny) {
+  /* caja de los pies: parte baja de la celda del personaje */
+  var x0 = nx + (TILE - player.w) / 2, x1 = x0 + player.w - 1;
+  var y0 = ny + 20, y1 = ny + TILE - 1;
+  var tx0 = Math.floor(x0 / TILE), tx1 = Math.floor(x1 / TILE);
+  var ty0 = Math.floor(y0 / TILE), ty1 = Math.floor(y1 / TILE);
+  for (var ty = ty0; ty <= ty1; ty++)
+    for (var tx = tx0; tx <= tx1; tx++)
+      if (tileSolid(tx, ty)) return true;
+  return false;
+}
+function feetTile() {
+  return {
+    x: Math.floor((player.x + TILE / 2) / TILE),
+    y: Math.floor((player.y + 26) / TILE)
+  };
+}
+
+function startWarp(w) {
+  game.fading = 0.001; game.fadeDir = 1; game.pendingWarp = w;
+}
+function doWarp(w) {
+  player.moving = false; player.animT = 0;
+  hideDialog();
+  if (w.to === 'ext') {
+    var b = null;
+    BUILDINGS.forEach(function (bb) { if (bb.id === w.from) b = bb; });
+    game.map = maps.ext;
+    player.x = b.doorX * TILE;
+    player.y = (b.y + b.h) * TILE;      // justo debajo de la puerta
+    player.dir = 'down';
+  } else {
+    game.map = maps[w.to];
+    player.x = game.map.doorX * TILE;
+    player.y = (INT_H - 2) * TILE;      // dentro, sobre la alfombra
+    player.dir = 'up';
+  }
+  showBanner(game.map.name);
+}
+
+function update(dt) {
+  if (game.fading) {
+    game.fading += game.fadeDir * dt * 3.2;
+    if (game.fading >= 1 && game.pendingWarp) {
+      doWarp(game.pendingWarp);
+      game.pendingWarp = null;
+      game.fadeDir = -1;
+    }
+    if (game.fading <= 0) { game.fading = 0; game.fadeDir = 0; }
+    game.fading = clamp(game.fading, 0, 1);
+    return;
+  }
+  if (dialogOpen || menuOpen) { player.moving = false; return; }
+
+  var dx = 0, dy = 0;
+  if (dirDown('up')) dy = -1;
+  else if (dirDown('down')) dy = 1;
+  else if (dirDown('left')) dx = -1;
+  else if (dirDown('right')) dx = 1;
+
+  player.moving = !!(dx || dy);
+  if (player.moving) {
+    player.dir = dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down';
+    var step = SPEED * (dt * 60);
+    var oldX = player.x, oldY = player.y;
+    var nx = player.x + dx * step, ny = player.y + dy * step;
+    if (!boxHitsSolid(nx, player.y)) player.x = nx;
+    if (!boxHitsSolid(player.x, ny)) player.y = ny;
+    var walked = Math.hypot(player.x - oldX, player.y - oldY);
+    player.moving = walked > 0.001;
+    if (player.moving) player.animT += walked / 8;
+    else player.animT = 0;
+  } else {
+    player.animT = 0;
+  }
+  player.x = clamp(player.x, 0, game.map.w * TILE - TILE);
+  player.y = clamp(player.y, 0, game.map.h * TILE - TILE);
+
+  var ft = feetTile();
+  var w = game.map.warps[key2(ft.x, ft.y)];
+  if (w) startWarp(w);
+}
+/* ============================================================
+   DIBUJO
+   ============================================================ */
+function drawGrass(x,y,px,py) {
+ rect(px,py,TILE,TILE,'#2ddd52');
+ for(var i=0;i<2;i++) {var r=hash(x*17+i,y*23+i); if(r<.25)continue;
+ var a=px+3+Math.floor(r*21), b=py+4+Math.floor(hash(y+i,x+9)*20);
+ rect(a,b,2,3,'#25cb4b');rect(a+3,b+2,2,3,'#25cb4b');rect(a+5,b-1,2,3,'#25cb4b');}
+}
+var terrainCanvas=null;
+function makeTerrain(){
+ var prev=ctx; terrainCanvas=document.createElement('canvas');terrainCanvas.width=EXT_W*TILE;terrainCanvas.height=EXT_H*TILE;
+ ctx=terrainCanvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ for(var y=0;y<EXT_H;y++)for(var x=0;x<EXT_W;x++)drawGrass(x,y,x*TILE,y*TILE);
+ // Union of the paths, with no tile seams. Slightly irregular grass edges.
+ var paths=[[32,263,EXT_W*TILE-64,50],[344,186,55,97],[659,237,42,76],[141,470,42,46],[492,460,45,14]];
+ paths.forEach(function(p){rect(p[0]-3,p[1]-3,p[2]+6,p[3]+6,'#82e36b');});
+ paths.forEach(function(p){rect(p[0],p[1],p[2],p[3],'#e6d65f');
+ for(var i=0;i<p[2];i+=5){var n=Math.floor(hash(i,p[0])*4);rect(p[0]+i,p[1]-n,5,n,'#e6d65f');rect(p[0]+i,p[1]+p[3],5,n,'#e6d65f');}
+ for(var j=0;j<p[3];j+=5){var n=Math.floor(hash(j,p[1])*4);rect(p[0]-n,p[1]+j,n,5,'#e6d65f');rect(p[0]+p[2],p[1]+j,n,5,'#e6d65f');}
+ for(var k=0;k<p[2]*p[3]/350;k++){var x=p[0]+3+Math.floor(hash(k,p[0])*Math.max(1,p[2]-6)),y=p[1]+3+Math.floor(hash(k,p[1])*Math.max(1,p[3]-6));rect(x,y,1,2,'#dccc58');}
+ });
+ // Cover the intersection to ensure its internal boundaries disappear.
+ rect(344,259,55,10,'#e6d65f');
+ ctx=prev;
+}
+function drawFlowers(px,py){if(art.flower.ready)ctx.drawImage(art.flower,px+2,py+5,28,23);}
+function drawTree(px,py){if(art.tree.ready)ctx.drawImage(art.tree,px-7,py-16,47,50);}
+var currentCamX=0,currentCamY=0;
+function drawSign(px, py) {
+  rect(px + 14, py + 14, 4, 14, '#7a4a21');
+  rect(px + 4, py + 2, 24, 14, '#a9713a');
+  rect(px + 4, py + 2, 24, 3, '#c98d4e');
+  rect(px + 6, py + 7, 20, 2, '#7a4a21');
+  rect(px + 6, py + 11, 14, 2, '#7a4a21');
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.strokeRect(px + 4.5, py + 2.5, 23, 13);
+}
+function drawFountain(px, py, wTiles, hTiles) {
+  var w = wTiles * TILE, h = hTiles * TILE;
+  rect(px, py, w, h, '#9aa7bd');                       // borde de piedra
+  rect(px + 3, py + 3, w - 6, h - 6, '#c3cedd');
+  rect(px + 8, py + 8, w - 16, h - 16, '#3f9fd8');     // agua
+  rect(px + 8, py + 8, w - 16, 5, '#6fc3ee');
+  ctx.fillStyle = '#bfe6fa';
+  ctx.fillRect(px + 16, py + 20, 14, 3); ctx.fillRect(px + 56, py + 34, 16, 3); ctx.fillRect(px + 30, py + 44, 12, 3);
+  var cx = px + w / 2, cy = py + h / 2;                 // surtidor central
+  rect(cx - 6, cy - 8, 12, 16, '#8b98ad');
+  rect(cx - 2, cy - 16, 4, 9, '#8b98ad');
+  ctx.fillStyle = '#dff4ff';
+  ctx.fillRect(cx - 8, cy - 20, 3, 6); ctx.fillRect(cx + 5, cy - 20, 3, 6); ctx.fillRect(cx - 1, cy - 23, 3, 7);
+}
+
+function drawBuilding(b, camX, camY) {
+  var px = b.x * TILE - camX, py = b.y * TILE - camY;
+  var w = b.w * TILE, h = b.h * TILE;
+  if (art[b.id] && art[b.id].ready) { ctx.drawImage(art[b.id],b.vx-camX,b.vy-camY,b.vw,b.vh); return; }
+  var wallTop = py + 62, OL = '#26313d';
+  /* sombra de la casa sobre la hierba */
+  ctx.fillStyle = 'rgba(16,58,20,.30)';
+  ctx.fillRect(px + 4, py + h - 2, w + 12, 8);
+  ctx.fillRect(px + 8, py + h + 6, w + 4, 4);
+  /* lateral derecho: la cara que da el volumen casi 3D de la foto */
+  ctx.fillStyle = b.roofDark;
+  ctx.beginPath();
+  ctx.moveTo(px + w, py + 14); ctx.lineTo(px + w + 12, py + 6);
+  ctx.lineTo(px + w + 12, wallTop); ctx.lineTo(px + w, wallTop);
+  ctx.closePath(); ctx.fill();
+  rect(px + w, wallTop, 12, py + h - wallTop, b.wallDark);
+  rect(px + w + 10, py + 6, 2, h - 6, OL);
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  ctx.fillRect(px + w + 3, py + 16, 3, wallTop - py - 26);
+  /* muro frontal */
+  rect(px, wallTop, w, py + h - wallTop, b.wall);
+  rect(px, wallTop, w, 4, 'rgba(0,0,0,.16)');
+  rect(px, py + h - 7, w, 7, b.wallDark);
+  rect(px, wallTop, 3, py + h - wallTop, OL);
+  rect(px, py + h - 3, w, 3, OL);
+
+  if (b.id === 'centro') {
+    /* tejado ABOVEDADO como el de la foto: arco de medio punto
+       con franjas verticales naranjas */
+    var ccx = px + w / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(px - 3, wallTop);
+    ctx.lineTo(px - 3, wallTop - 26);
+    ctx.ellipse(ccx, wallTop - 26, w / 2 + 3, 34, 0, Math.PI, 0);
+    ctx.lineTo(px + w + 3, wallTop);
+    ctx.closePath();
+    ctx.clip();
+    rect(px - 3, py, w + 6, wallTop - py, '#d8402e');
+    ctx.fillStyle = b.roof;
+    for (var ax = px - 3; ax < px + w + 3; ax += 15) ctx.fillRect(ax, py, 8, wallTop - py);
+    ctx.fillStyle = 'rgba(255,255,255,.14)';
+    ctx.fillRect(px + 8, py, 26, wallTop - py);
+    ctx.fillStyle = 'rgba(0,0,0,.13)';
+    ctx.fillRect(px + w - 34, py, 30, wallTop - py);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(px - 3, wallTop);
+    ctx.lineTo(px - 3, wallTop - 26);
+    ctx.ellipse(ccx, wallTop - 26, w / 2 + 3, 34, 0, Math.PI, 0);
+    ctx.lineTo(px + w + 3, wallTop);
+    ctx.closePath();
+    ctx.strokeStyle = OL; ctx.lineWidth = 2; ctx.stroke();
+    rect(px - 3, wallTop - 5, w + 6, 5, b.roofDark);
+    /* emblema redondo del centro */
+    var ex = ccx, ey = wallTop - 22;
+    ctx.fillStyle = OL;
+    ctx.beginPath(); ctx.arc(ex, ey, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f6f3e7';
+    ctx.beginPath(); ctx.arc(ex, ey, 10.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#d8402e';
+    ctx.beginPath(); ctx.arc(ex, ey, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f6f3e7';
+    ctx.fillRect(ex - 1.5, ey - 6, 3, 12);
+    ctx.fillRect(ex - 6, ey - 1.5, 12, 3);
+  } else {
+    /* tejado con superficie superior vista desde arriba,
+       como el azul y el verde de la foto */
+    rect(px + 6, py + 4, w - 12, 28, b.roofLight);
+    ctx.fillStyle = 'rgba(0,0,0,.13)';
+    for (var hy = py + 11; hy < py + 30; hy += 7) ctx.fillRect(px + 6, hy, w - 12, 2);
+    rect(px + 6, py + 4, w - 12, 4, 'rgba(255,255,255,.30)');
+    ctx.strokeStyle = OL; ctx.lineWidth = 2;
+    ctx.strokeRect(px + 6, py + 4, w - 12, 28);
+    /* cara frontal del tejado */
+    rect(px - 3, py + 32, w + 6, 24, b.roof);
+    ctx.fillStyle = 'rgba(255,255,255,.09)';
+    for (var sx = px + 6; sx < px + w - 4; sx += 15) ctx.fillRect(sx, py + 35, 5, 18);
+    ctx.fillStyle = 'rgba(0,0,0,.10)';
+    ctx.fillRect(px - 3, py + 44, w + 6, 3);
+    /* alero oscuro */
+    rect(px - 3, py + 56, w + 6, 6, b.roofDark);
+    rect(px - 3, py + 60, w + 6, 2, OL);
+    rect(px - 3, py + 32, 3, 30, OL);
+  }
+
+  /* ventanas grandes azules con marco oscuro y brillo */
+  for (var vx = b.x + 1; vx < b.x + b.w - 1; vx++) {
+    if (vx === b.doorX) continue;
+    if ((vx - b.x) % 2 === 0) continue;
+    var wx = vx * TILE - camX + 4, wy = wallTop + 15;
+    rect(wx, wy, 24, 26, OL);
+    rect(wx + 2, wy + 2, 20, 22, '#3f9fd8');
+    rect(wx + 2, wy + 2, 9, 9, '#a5dcf7');
+    rect(wx + 11, wy + 2, 2, 22, OL);
+    rect(wx + 2, wy + 12, 20, 2, OL);
+  }
+  /* puerta ancha con marco y escalón */
+  var dx = b.doorX * TILE - camX + 3, dy = py + h - 44;
+  rect(dx, dy, 26, 44, '#5d3a17');
+  rect(dx + 3, dy + 3, 20, 41, b.door);
+  if (b.id === 'centro') rect(dx + 12, dy + 3, 2, 41, 'rgba(0,0,0,.35)');
+  rect(dx + 17, dy + 23, 3, 3, '#f2d06b');
+  rect(dx - 3, py + h - 3, 32, 3, '#8b98ad');
+}
+
+/* ---------- muebles de interior ---------- */
+function drawItem(it, camX, camY) {
+  var px = it.x * TILE - camX, py = it.y * TILE - camY;
+  var w = (it.w || 1) * TILE, h = (it.h || 1) * TILE;
+  switch (it.t) {
+    case 'bed':
+      rect(px + 2, py, w - 4, h, '#8a5a2b'); rect(px + 4, py + 4, w - 8, h - 8, '#e8eef7');
+      rect(px + 4, py + 4, w - 8, 14, '#f8f6ee'); rect(px + 6, py + 6, w - 12, 8, '#bcd2ea');
+      rect(px + 4, py + 22, w - 8, h - 26, '#57b6e8'); break;
+    case 'table':
+      rect(px + 2, py + 6, w - 4, h - 10, '#a9713a'); rect(px + 2, py + 6, w - 4, 5, '#c98d4e');
+      rect(px + 8, py + h - 4, 5, 4, '#7a4a21'); rect(px + w - 13, py + h - 4, 5, 4, '#7a4a21'); break;
+    case 'chair':
+      rect(px + 7, py + 4, 18, 10, '#8a5a2b'); rect(px + 7, py + 12, 18, 14, '#a9713a'); break;
+    case 'sofa':
+      rect(px + 2, py + 4, w - 4, h - 6, '#2b5ea6'); rect(px + 2, py + 2, w - 4, 10, '#3a7bd0');
+      rect(px + 4, py + 14, w - 8, 4, '#3a7bd0'); break;
+    case 'shelf':
+      rect(px + 2, py + 2, w - 4, h - 4, '#8a5a2b');
+      ctx.fillStyle = '#e2483d'; ctx.fillRect(px + 7, py + 7, 5, 9); ctx.fillRect(px + 26, py + 7, 5, 9);
+      ctx.fillStyle = '#3f7fbf'; ctx.fillRect(px + 14, py + 7, 5, 9); ctx.fillRect(px + 40, py + 7, 5, 9);
+      ctx.fillStyle = '#57b24a'; ctx.fillRect(px + 21, py + 7, 4, 9); ctx.fillRect(px + 50, py + 7, 5, 9);
+      rect(px + 4, py + 18, w - 8, 3, '#5d3a17'); break;
+    case 'tv':
+      rect(px + 6, py + 3, w - 12, h - 8, '#3a4152'); rect(px + 10, py + 6, w - 20, h - 15, '#9fd8ef');
+      rect(px + 10, py + 6, 10, 7, '#d8f3fd'); rect(px + w / 2 - 8, py + h - 5, 16, 3, '#23283b'); break;
+    case 'pc':
+      rect(px + 5, py + 6, 22, 17, '#2b3049'); rect(px + 8, py + 9, 16, 11, '#7fd0a8');
+      rect(px + 6, py + 25, 20, 4, '#57607a'); break;
+    case 'plant':
+      rect(px + 11, py + 18, 10, 10, '#b05a2e'); rect(px + 11, py + 18, 10, 3, '#8f4520');
+      ctx.fillStyle = '#2c9e33';
+      ctx.fillRect(px + 7, py + 6, 18, 12); ctx.fillRect(px + 11, py + 2, 10, 16);
+      ctx.fillStyle = '#46c24e'; ctx.fillRect(px + 10, py + 5, 7, 6); break;
+    case 'counter':
+      rect(px, py + 8, w, h - 8, '#e8b13c'); rect(px, py + 8, w, 6, '#f6cd6b');
+      rect(px, py + h - 4, w, 4, '#b57f22');
+      ctx.fillStyle = '#f6f3e7'; ctx.fillRect(px + w / 2 - 9, py + 12, 18, 12);
+      ctx.fillStyle = '#d8402e'; ctx.fillRect(px + w / 2 - 2, py + 14, 4, 8); ctx.fillRect(px + w / 2 - 5, py + 17, 10, 3); break;
+    case 'bench':
+      rect(px + 2, py + 10, w - 4, 9, '#a9713a'); rect(px + 2, py + 4, w - 4, 5, '#c98d4e');
+      rect(px + 6, py + 19, 4, 6, '#7a4a21'); rect(px + w - 10, py + 19, 4, 6, '#7a4a21'); break;
+    case 'stove':
+      rect(px + 3, py + 4, 26, 26, '#dfe6ee'); rect(px + 6, py + 7, 9, 9, '#3a4152'); rect(px + 17, py + 7, 9, 9, '#3a4152');
+      rect(px + 6, py + 19, 20, 9, '#9aa7bd'); break;
+    case 'sink':
+      rect(px + 3, py + 6, 26, 20, '#c3cedd'); rect(px + 7, py + 10, 18, 10, '#8fa2bd');
+      rect(px + 14, py + 3, 4, 6, '#57607a'); break;
+  }
+}
+
+/* ---------- personaje: los sprites de Layla ----------
+   Tres PNG en assets/,
+   en el MISMO lienzo de 40x44: misma caja,
+   misma altura, misma línea de pies y misma paleta.
+   La silueta del frontal se extrajo de la foto original de
+   Layla (gorra en cúpula de verdad, no un trapecio) y el de
+   lado y el de espaldas se construyeron sobre esa misma
+   silueta y esas mismas filas: gorra en las filas de arriba,
+   cara/cabeza en las del medio, camiseta, pantalón y zapatos
+   en las mismas filas en las tres vistas. El de lado mira a
+   la derecha; a la izquierda se voltea en espejo.
+   Si una imagen aún no ha cargado, se usa el frontal, y si
+   tampoco está, el dibujo por rectángulos de reserva. */
+function drawPlayer(camX, camY) {
+  var cx = Math.round(player.x + TILE / 2 - camX);
+  var by = Math.round(player.y + TILE - camY);
+  /* Una sola fuente de verdad: los tres PNG de assets/, todos en la
+     misma caja de 40x44, misma altura y misma linea de pies.
+     Tamano fijo 40x44 para las tres direcciones: no se calcula el
+     ancho desde naturalWidth/naturalHeight, asi no se estira ni
+     se estrecha ninguna vista. A la izquierda se voltea en espejo. */
+  var img = player.dir === 'up' ? spriteBack
+          : player.dir === 'down' ? spriteFront : spriteSide;
+  if (!img.ready) return;
+  var bob = player.moving ? (Math.floor(player.animT) % 2 === 0 ? -1 : 0) : 0;
+  ctx.save(); ctx.translate(cx, by + bob);
+  if (player.dir === 'left') ctx.scale(-1, 1);
+  ctx.drawImage(img, -20, -44, 40, 44);
+  ctx.restore();
+}
+/* ---------- render principal ---------- */
+function render() {
+  var m = game.map;
+  /* Si el mapa es más pequeño que la vista (interiores), se centra. */
+  var camX = m.w * TILE > VIEW_W
+    ? clamp(Math.round(player.x + TILE / 2 - VIEW_W / 2), 0, m.w * TILE - VIEW_W)
+    : Math.round((m.w * TILE - VIEW_W) / 2);
+  var camY = m.h * TILE > VIEW_H
+    ? clamp(Math.round(player.y + 26 - VIEW_H / 2), 0, m.h * TILE - VIEW_H)
+    : Math.round((m.h * TILE - VIEW_H) / 2);
+  currentCamX=camX;currentCamY=camY;
+  ctx.fillStyle = m.outdoor ? '#000' : '#17120d';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  var tx0 = Math.max(0, Math.floor(camX / TILE)), ty0 = Math.max(0, Math.floor(camY / TILE));
+  var tx1 = Math.min(m.w - 1, tx0 + Math.ceil(VIEW_W / TILE) + 1), ty1 = Math.min(m.h - 1, ty0 + Math.ceil(VIEW_H / TILE) + 1);
+
+  if (m.outdoor) {
+    if (!terrainCanvas) makeTerrain();
+    ctx.drawImage(terrainCanvas,-camX,-camY);
+    for (var y=ty0;y<=ty1;y++) for(var x=tx0;x<=tx1;x++) if(m.tiles[y][x]==='f')drawFlowers(x*TILE-camX,y*TILE-camY);
+    /* objetos ordenados por fila para que el personaje pase por detrás/delante */
+    var playerRow = Math.floor((player.y + 26) / TILE);
+    for (var ry = 0; ry < m.h; ry++) {
+      BUILDINGS.forEach(function (b) { if (b.y + b.h - 1 === ry) drawBuilding(b, camX, camY); });
+      if (FOUNTAIN.y + FOUNTAIN.h - 1 === ry) drawFountain(FOUNTAIN.x * TILE - camX, FOUNTAIN.y * TILE - camY, FOUNTAIN.w, FOUNTAIN.h);
+      for (var xx = 0; xx < m.w; xx++) if (m.tiles[ry][xx] === 'T') drawTree(xx * TILE - camX, ry * TILE - camY);
+      SIGNS.forEach(function (s) { if (s.y === ry) drawSign(s.x * TILE - camX, s.y * TILE - camY); });
+      if (playerRow === ry) drawPlayer(camX, camY);
+    }
+  } else {
+    var def = m.def;
+    /* pared superior y suelo de madera */
+    for (var iy = 0; iy < m.h; iy++) for (var ix = 0; ix < m.w; ix++) {
+      var ipx = ix * TILE - camX, ipy = iy * TILE - camY;
+      if (m.tiles[iy][ix] === '#') {
+        rect(ipx, ipy, TILE, TILE, iy === 0 ? '#8a5a2b' : '#5d3a17');
+        if (iy === 0) { rect(ipx, ipy + 24, TILE, 8, '#a9713a'); }
+        if (iy === m.h - 1 && ix === m.doorX) { /* hueco de puerta */ }
+      } else {
+        rect(ipx, ipy, TILE, TILE, def.floor);
+        ctx.fillStyle = 'rgba(0,0,0,.08)';
+        if ((ix + iy) % 2 === 0) ctx.fillRect(ipx, ipy + 30, TILE, 2);
+        ctx.fillRect(ipx, ipy, 2, TILE);
+      }
+    }
+    /* alfombra central y de puerta */
+    rect(3 * TILE - camX, 3 * TILE - camY, 5 * TILE, 3 * TILE, def.rug);
+    rect(3 * TILE - camX + 4, 3 * TILE - camY + 4, 5 * TILE - 8, 3 * TILE - 8, 'rgba(255,255,255,.18)');
+    rect(m.doorX * TILE - camX + 3, (m.h - 1) * TILE - camY + 4, TILE - 6, TILE - 8, '#b03a32');
+    rect(m.doorX * TILE - camX, (m.h - 1) * TILE - camY, TILE, 4, '#7c4a1e');
+    /* ventanas en la pared superior */
+    [2, 8].forEach(function (wx) {
+      var wpx = wx * TILE - camX;
+      rect(wpx + 4, 6 - camY, 24, 20, '#274b73');
+      rect(wpx + 6, 8 - camY, 20, 16, '#8fd4f5');
+      rect(wpx + 6, 8 - camY, 8, 7, '#cdf0fd');
+    });
+    var prow = Math.floor((player.y + 26) / TILE);
+    for (var r2 = 0; r2 < m.h; r2++) {
+      def.items.forEach(function (it) { if (it.y + (it.h || 1) - 1 === r2) drawItem(it, camX, camY); });
+      if (prow === r2) drawPlayer(camX, camY);
+    }
+  }
+
+  /* fundido de transición */
+  if (game.fading > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,' + game.fading.toFixed(3) + ')';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+/* ---------- bucle ---------- */
+var last = 0;
+function loop(ts) {
+  var dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+  last = ts;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+showBanner('Pueblo Verde');
+requestAnimationFrame(loop);
+
+/* ---------- ayuda y controles en pantalla para PC ---------- */
+document.getElementById('helpBtn').addEventListener('click', function () {
+  document.getElementById('helpPanel').classList.toggle('open');
+});
+if (window.matchMedia('(pointer: fine)').matches) {
+  /* En PC los botones también pueden venir bien: se muestran si se toca la pantalla */
+  document.getElementById('stage').addEventListener('pointerdown', function () {
+    document.getElementById('touchControls').classList.add('always');
+  }, { once: true });
+}
+</script>
+</body>
+</html>
