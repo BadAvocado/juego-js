@@ -336,7 +336,7 @@
    propia imagen de Layla: misma gorra en cúpula, mismo
    rectángulo blanco, orejas, ojos de barra, camiseta y
    pantalón. drawPlayer() elige qué PNG mostrar según la
-   dirección y lo dibuja siempre a 40x44, sin estirarlo.
+   dirección y lo dibuja a escala uniforme de 50x55.
    El arte de edificios, árboles y flores también está
    en assets/ como archivos PNG separados.
    ============================================================ */
@@ -357,6 +357,7 @@ function loadSprite(src, isFront) {
   var im = new Image();
   im.ready = false;
   im.onload = function () { im.ready = true; if (isFront) spriteReady = true; };
+  im.onerror = function () { im.ready = false; console.error('No se pudo cargar el gráfico: ' + src); };
   im.src = src;
   return im;
 }
@@ -400,7 +401,7 @@ var BUILDINGS = [
   { id:'morada', name:'Casa morada',       x:20, y:4, w:5, h:4, doorX:21, vx:640, vy:142, vw:160, vh:108, roof:'#7a4fa3', roofLight:'#9a72c4', roofDark:'#5b3780', wall:'#f0e3c8', wallDark:'#d3bd93', door:'#7a4a21' },
   { id:'azul',   name:'Casa azul',         x:12, y:4, w:6, h:4, doorX:14, vx:404, vy:141, vw:164, vh:110, roof:'#2f7fd0', roofLight:'#5db1ec', roofDark:'#1f5c99', wall:'#f2dd9a', wallDark:'#d9bd6d', door:'#2b5ea6' },
   { id:'casa',   name:'Tu casa',           x:3, y:16, w:5, h:4, doorX:4, vx:96, vy:516, vw:160, vh:108,  roof:'#e07f2e', roofLight:'#f2a558', roofDark:'#b35f1c', wall:'#f5e7c3', wallDark:'#dbc79c', door:'#7a4a21' },
-  { id:'verde',  name:'Casa verde',        x:14, y:10, w:4, h:3, doorX:15, vx:445, vy:311, vw:120, vh:106, roof:'#3f9e4d', roofLight:'#63c274', roofDark:'#2c7337', wall:'#f5e7c3', wallDark:'#dbc79c', door:'#7a4a21' }
+  { id:'verde',  name:'Casa verde',        x:14, y:10, w:4, h:3, doorX:15, vx:453, vy:311, vw:120, vh:106, roof:'#3f9e4d', roofLight:'#63c274', roofDark:'#2c7337', wall:'#f5e7c3', wallDark:'#dbc79c', door:'#7a4a21' }
 ];
 /* Fuente de la plaza (sólida) */
 var FOUNTAIN = { x:15, y:14, w:3, h:2 };
@@ -576,7 +577,12 @@ document.querySelectorAll('.dbtn[data-dir]').forEach(function (btn) {
   btn.addEventListener('lostpointercapture', off);
   btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 });
-window.addEventListener('blur',function(){keys={};touchDir=null;document.querySelectorAll('.dbtn.on').forEach(function(b){b.classList.remove('on');});});
+function resetInput() {
+  keys = {}; touchDir = null;
+  document.querySelectorAll('.dbtn.on').forEach(function (b) { b.classList.remove('on'); });
+}
+window.addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', function () { if (document.hidden) resetInput(); });
 var btnA = document.getElementById('btnA'), btnB = document.getElementById('btnB');
 btnA.addEventListener('pointerdown', function (e) { e.preventDefault(); pressA(); });
 btnB.addEventListener('pointerdown', function (e) { e.preventDefault(); pressB(); });
@@ -591,6 +597,7 @@ function showDialog(text) {
     if (i) dialogText.appendChild(document.createElement('br'));
     dialogText.appendChild(document.createTextNode(line));
   });
+  resetInput(); player.moving = false; player.animT = 0;
   dialogEl.classList.add('show');
   dialogOpen = true;
 }
@@ -606,6 +613,7 @@ function paintMenu() {
 }
 function openMenu() {
   if (dialogOpen || game.fading) return;
+  resetInput(); player.moving = false; player.animT = 0;
   menuOpen = true; paintMenu();
   menuEl.classList.add('show');
 }
@@ -632,7 +640,9 @@ function menuConfirm() {
   else if (i === 2) showDialog('Guardar llegará cuando empiece la aventura.\nHoy, solo paseo.');
   else {
     var c = document.getElementById('touchControls');
-    c.classList.toggle('off');
+    var visible = !c.classList.contains('off') && (c.classList.contains('always') || window.matchMedia('(pointer: coarse)').matches);
+    c.classList.toggle('off', visible);
+    c.classList.toggle('always', !visible);
     showDialog(c.classList.contains('off')
       ? 'Controles en pantalla: desactivados.\nActívalos otra vez desde OPTION.'
       : 'Controles en pantalla: activados.');
@@ -703,6 +713,7 @@ function feetTile() {
 }
 
 function startWarp(w) {
+  player.moving = false; player.animT = 0;
   game.fading = 0.001; game.fadeDir = 1; game.pendingWarp = w;
 }
 function doWarp(w) {
@@ -736,7 +747,7 @@ function update(dt) {
     game.fading = clamp(game.fading, 0, 1);
     return;
   }
-  if (dialogOpen || menuOpen) { player.moving = false; return; }
+  if (dialogOpen || menuOpen) { player.moving = false; player.animT = 0; return; }
 
   var dx = 0, dy = 0;
   if (dirDown('up')) dy = -1;
@@ -754,7 +765,7 @@ function update(dt) {
     if (!boxHitsSolid(player.x, ny)) player.y = ny;
     var walked = Math.hypot(player.x - oldX, player.y - oldY);
     player.moving = walked > 0.001;
-    if (player.moving) player.animT += walked / 8;
+    if (player.moving) player.animT = (player.animT + walked / 9) % 4;
     else player.animT = 0;
   } else {
     player.animT = 0;
@@ -975,36 +986,60 @@ function drawItem(it, camX, camY) {
   }
 }
 
-/* ---------- personaje: los sprites de Layla ----------
-   Tres PNG en assets/,
-   en el MISMO lienzo de 40x44: misma caja,
-   misma altura, misma línea de pies y misma paleta.
-   La silueta del frontal se extrajo de la foto original de
-   Layla (gorra en cúpula de verdad, no un trapecio) y el de
-   lado y el de espaldas se construyeron sobre esa misma
-   silueta y esas mismas filas: gorra en las filas de arriba,
-   cara/cabeza en las del medio, camiseta, pantalón y zapatos
-   en las mismas filas en las tres vistas. El de lado mira a
-   la derecha; a la izquierda se voltea en espejo.
-   Si una imagen aún no ha cargado, se usa el frontal, y si
-   tampoco está, el dibujo por rectángulos de reserva. */
+/* ---------- personaje: animación de cuatro fases ----------
+   Los PNG originales comparten una caja de 40x44. Generamos
+   dos fotogramas de paso por dirección, manteniendo inmóvil
+   la cabeza y el torso. El lado izquierdo refleja el derecho.
+   Cada fotograma se guarda en memoria una sola vez. */
+function makeWalkFrames(img, side) {
+  if (img.walkFrames) return img.walkFrames;
+  var frames = [img];
+  for (var phase = 0; phase < 2; phase++) {
+    var frame = document.createElement('canvas');
+    frame.width = 40; frame.height = 44;
+    var c = frame.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    // La cabeza, los brazos y el torso no saltan.
+    c.drawImage(img, 0, 0, 40, 36, 0, 0, 40, 36);
+    // Las piernas alternan apoyo y avance.
+    // El pie adelantado lateralmente conserva la línea de apoyo.
+    var leftX = side ? (phase === 0 ? -3 : 3) : 0;
+    var rightX = side ? (phase === 0 ? 3 : -3) : 0;
+    var leftY = phase === 0 ? -2 : 0;
+    var rightY = phase === 1 ? -2 : 0;
+    c.drawImage(img, 0, 36, 20, 8, leftX, 36 + leftY, 20, 8);
+    c.drawImage(img, 20, 36, 20, 8, 20 + rightX, 36 + rightY, 20, 8);
+    frames.push(frame);
+  }
+  img.walkFrames = frames;
+  return frames;
+}
+
 function drawPlayer(camX, camY) {
   var cx = Math.round(player.x + TILE / 2 - camX);
   var by = Math.round(player.y + TILE - camY);
-  /* Una sola fuente de verdad: los tres PNG de assets/, todos en la
-     misma caja de 40x44, misma altura y misma linea de pies.
-     Tamano fijo 40x44 para las tres direcciones: no se calcula el
-     ancho desde naturalWidth/naturalHeight, asi no se estira ni
-     se estrecha ninguna vista. A la izquierda se voltea en espejo. */
-  var img = player.dir === 'up' ? spriteBack
-          : player.dir === 'down' ? spriteFront : spriteSide;
-  if (!img.ready) return;
-  var bob = player.moving ? (Math.floor(player.animT) % 2 === 0 ? -1 : 0) : 0;
-  ctx.save(); ctx.translate(cx, by + bob);
-  if (player.dir === 'left') ctx.scale(-1, 1);
-  ctx.drawImage(img, -20, -44, 40, 44);
+  var side = player.dir === 'left' || player.dir === 'right';
+  var img = player.dir === 'up' ? spriteBack : player.dir === 'down' ? spriteFront : spriteSide;
+  if (!img.ready) { img = spriteFront; side = false; }
+  if (!img.ready) {
+    // Reserva visible si fallan los recursos gráficos.
+    rect(cx - 8, by - 40, 16, 16, '#e2483d');
+    rect(cx - 7, by - 24, 14, 11, '#f6b26b');
+    rect(cx - 8, by - 13, 16, 8, '#d83a2a');
+    rect(cx - 7, by - 5, 6, 5, '#394b62');
+    rect(cx + 1, by - 5, 6, 5, '#394b62');
+    return;
+  }
+  var cycle = [1, 0, 2, 0];
+  var frame = player.moving ? cycle[Math.floor(player.animT) % 4] : 0;
+  var frames = makeWalkFrames(img, side);
+  ctx.save();
+  ctx.translate(cx, by);
+  if (player.dir === 'left' && side) ctx.scale(-1, 1);
+  ctx.drawImage(frames[frame], -25, -55, 50, 55);
   ctx.restore();
 }
+
 /* ---------- render principal ---------- */
 function render() {
   var m = game.map;
