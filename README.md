@@ -46,9 +46,7 @@ No se requieren módulos ES, compiladores, dependencias ni servidor.
 
 Para editar el juego, trabaja en el archivo correspondiente; las rutas de
 `assets/` son relativas al HTML.
-- `assets/player.png`: personaje de frente.
-- `assets/player-side.png`: personaje de lado.
-- `assets/player-back.png`: personaje de espaldas.
+- `assets/player-walk.png`: atlas transparente del personaje, 72 × 112 px. Cada celda mide 24 × 28 px, con tres columnas (reposo, paso A y paso B) y cuatro filas (abajo, arriba, derecha e izquierda). El motor lo dibuja a escala 2× con píxeles nítidos.
 - `assets/centro.png`, `assets/casa-morada.png`,
   `assets/casa-azul.png`, `assets/tu-casa.png`,
   `assets/casa-verde.png`: edificios del pueblo.
@@ -56,4 +54,4 @@ Para editar el juego, trabaja en el archivo correspondiente; las rutas de
 - `assets/portrait.png`: retrato del personaje
   (estaba en la versión anterior, sin usar en el juego).
 
-El personaje es un sprite hecho por Layla.
+El personaje se basa en los sprites aprobados por Layla, adaptados a pixel art y con fotogramas de marcha propios.
