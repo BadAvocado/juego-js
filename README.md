@@ -28,7 +28,24 @@ ajustes del repo → Pages → rama `main`, carpeta raíz.
 
 ## Archivos
 
-- `index.html`: el juego.
+- `index.html`: estructura de la interfaz y carga de recursos.
+- `css/style.css`: diseño, menús, controles táctiles y adaptación a pantallas.
+- `js/core.js`: constantes, canvas, carga de imágenes y utilidades.
+- `js/world.js`: mapas, edificios, interiores y estado inicial.
+- `js/input.js`: teclado, cruceta y botones táctiles.
+- `js/ui.js`: menú, diálogos, interacciones y avisos.
+- `js/movement.js`: movimiento, colisiones y cambios de mapa.
+- `js/scenery.js`: dibujo del terreno, edificios y mobiliario.
+- `js/player.js`: sprites y animación de caminar.
+- `js/render.js`: cámara, orden de dibujo y renderizado de escenas.
+- `js/main.js`: arranque, bucle del juego y panel de ayuda.
+
+Los scripts clásicos se cargan con `defer` en ese orden para conservar
+la compatibilidad con la apertura directa de `index.html` desde el disco.
+No se requieren módulos ES, compiladores, dependencias ni servidor.
+
+Para editar el juego, trabaja en el archivo correspondiente; las rutas de
+`assets/` son relativas al HTML.
 - `assets/player.png`: personaje de frente.
 - `assets/player-side.png`: personaje de lado.
 - `assets/player-back.png`: personaje de espaldas.
